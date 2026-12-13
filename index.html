@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Неоновая 3D Змейка</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Базовые стили и запрет выделения/прокрутки для комфортной игры на мобильных */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #07090e;
+            font-family: 'Rubik', sans-serif;
+            color: #f8fafc;
+            touch-action: none; /* Предотвращает стандартные свайпы браузера */
+        }
+
+        /* Неоновый фон с легким радиальным градиентом */
+        .bg-neon-grid {
+            background-color: #07090e;
+            background-image: 
+                radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.12) 0%, transparent 60%),
+                radial-gradient(circle at 85% 90%, rgba(139, 92, 246, 0.1) 0%, transparent 50%);
+        }
+
+        /* Свечение текста и элементов */
+        .neon-text-emerald {
+            text-shadow: 0 0 12px rgba(16, 185, 129, 0.7), 0 0 24px rgba(16, 185, 129, 0.4);
+        }
+
+        .neon-text-rose {
+            text-shadow: 0 0 12px rgba(244, 63, 94, 0.7), 0 0 24px rgba(244, 63, 94, 0.4);
+        }
+
+        .canvas-glow {
+            box-shadow: 0 0 35px rgba(16, 185, 129, 0.18), inset 0 0 25px rgba(0, 0, 0, 0.85);
+            border: 1px solid rgba(52, 211, 153, 0.35);
+        }
+
+        /* Стили кнопок сложности */
+        .diff-btn {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .diff-btn.active {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: #022c22;
+            font-weight: 700;
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.5);
+            border-color: #34d399;
+        }
+
+        /* Стили D-Pad (крестовины) */
+        .dpad-btn {
+            background: rgba(30, 41, 59, 0.75);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.1);
+            transition: transform 0.08s ease, background-color 0.1s ease, border-color 0.1s ease;
+        }
+        .dpad-btn:active, .dpad-btn.pressed {
+            transform: scale(0.92);
+            background: rgba(16, 185, 129, 0.25);
+            border-color: rgba(52, 211, 153, 0.6);
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
+        }
+
+        /* Пульсация кнопки старта */
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 18px rgba(16, 185, 129, 0.5); }
+            50% { box-shadow: 0 0 28px rgba(16, 185, 129, 0.85); }
+        }
+        .btn-start-glow {
+            animation: pulseGlow 2.5s infinite;
+        }
+    </style>
+</head>
+<body class="bg-neon-grid flex flex-col justify-between items-center h-screen w-screen p-2 sm:p-4">
+
+    <!-- Верхняя панель статистики и управления -->
+    <header class="w-full max-w-2xl flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-md shadow-lg shrink-0 z-10">
+        <!-- Счёт и Рекорд -->
+        <div class="flex items-center gap-4 sm:gap-6">
+            <div class="flex flex-col">
+                <span class="text-[10px] sm:text-xs uppercase tracking-wider text-slate-400 font-medium">Счёт</span>
+                <span id="scoreDisplay" class="text-xl sm:text-2xl font-extrabold text-emerald-400 neon-text-emerald leading-none">0</span>
+            </div>
+            <div class="h-7 w-[1px] bg-slate-800"></div>
+            <div class="flex flex-col">
+                <span class="text-[10px] sm:text-xs uppercase tracking-wider text-slate-400 font-medium flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5 text-amber-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                    Рекорд
+                </span>
+                <span id="highScoreDisplay" class="text-xl sm:text-2xl font-extrabold text-amber-400 leading-none">0</span>
+            </div>
+        </div>
+
+        <!-- Кнопки управления звуком и паузой -->
+        <div class="flex items-center gap-2">
+            <!-- Индикатор текущей сложности на десктопе -->
+            <span id="speedBadge" class="hidden sm:inline-block text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mr-1">
+                Нормально
+            </span>
+
+            <!-- Кнопка звука -->
+            <button id="soundToggleBtn" title="Включить/выключить звук" class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/70 transition active:scale-95">
+                <!-- Иконка звука ВКЛ -->
+                <svg id="soundOnIcon" class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <!-- Иконка звука ВЫКЛ -->
+                <svg id="soundOffIcon" class="w-5 h-5 text-rose-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+                </svg>
+            </button>
+
+            <!-- Кнопка паузы -->
+            <button id="pauseBtn" title="Пауза (Пробел или P)" disabled class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 border border-slate-700/70 transition active:scale-95">
+                <svg id="pauseIcon" class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <svg id="playIcon" class="w-5 h-5 text-emerald-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Центральная игровая зона (динамически подстраивается под свободное пространство) -->
+    <main id="gameContainer" class="relative flex-1 w-full flex items-center justify-center my-2 min-h-0">
+        <!-- Контейнер-обертка для точного квадратного позиционирования Canvas и оверлеев -->
+        <div id="boardWrapper" class="relative flex items-center justify-center rounded-2xl overflow-hidden canvas-glow bg-[#0b0f19]">
+            <canvas id="gameCanvas" class="block"></canvas>
+
+            <!-- Оверлей: Стартовое меню -->
+            <div id="startOverlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-6 text-center z-20 transition-opacity duration-300">
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mb-3 shadow-[0_0_25px_rgba(16,185,129,0.25)]">
+                    <svg class="w-8 h-8 sm:w-9 sm:h-9 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/>
+                        <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                        <line x1="12" y1="22.08" x2="12" y2="12"/>
+                    </svg>
+                </div>
+                <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white mb-1">
+                    НЕОНОВАЯ <span class="text-emerald-400 neon-text-emerald">3D ЗМЕЙКА</span>
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-400 max-w-xs mb-5">
+                    Проходите сквозь края арены, собирайте сферы энергии и не врезайтесь в свой хвост!
+                </p>
+
+                <!-- Выбор сложности -->
+                <div class="w-full max-w-xs mb-6">
+                    <span class="block text-xs uppercase tracking-wider text-slate-400 mb-2 font-medium">Уровень скорости</span>
+                    <div class="grid grid-cols-3 gap-2 p-1 rounded-xl bg-slate-900 border border-slate-800">
+                        <button type="button" data-speed="slow" class="diff-btn py-2 px-2 rounded-lg text-xs sm:text-sm text-slate-300 border border-transparent">
+                            Медленно
+                        </button>
+                        <button type="button" data-speed="normal" class="diff-btn active py-2 px-2 rounded-lg text-xs sm:text-sm text-slate-300 border border-transparent">
+                            Нормально
+                        </button>
+                        <button type="button" data-speed="fast" class="diff-btn py-2 px-2 rounded-lg text-xs sm:text-sm text-slate-300 border border-transparent">
+                            Быстро
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Кнопка запуска -->
+                <button id="startBtn" class="btn-start-glow w-full max-w-xs py-3.5 px-6 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-extrabold text-base sm:text-lg tracking-wide transition transform active:scale-95">
+                    ИГРАТЬ
+                </button>
+
+                <!-- Подсказка по управлению -->
+                <div class="mt-5 text-[11px] sm:text-xs text-slate-500 flex flex-wrap justify-center gap-x-4 gap-y-1">
+                    <span>⌨️ Стрелки / WASD</span>
+                    <span>🌀 Сквозные стены</span>
+                    <span>🖱️ Вращение камеры мышью</span>
+                </div>
+            </div>
+
+            <!-- Оверлей: Пауза -->
+            <div id="pauseOverlay" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center z-20">
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-sky-400 tracking-wide mb-2">ПАУЗА</h2>
+                <p class="text-xs sm:text-sm text-slate-300 mb-6">Игра приостановлена</p>
+                <button id="resumeBtn" class="py-3 px-8 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm sm:text-base shadow-[0_0_20px_rgba(16,185,129,0.5)] transition active:scale-95">
+                    ПРОДОЛЖИТЬ
+                </button>
+            </div>
+
+            <!-- Оверлей: Конец игры -->
+            <div id="gameOverOverlay" class="hidden absolute inset-0 bg-slate-950/88 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-6 text-center z-20">
+                <h2 class="text-2xl sm:text-4xl font-extrabold text-rose-500 neon-text-rose mb-1">ИГРА ОКОНЧЕНА</h2>
+                <p id="newRecordBadge" class="hidden text-xs font-bold uppercase tracking-widest text-amber-400 bg-amber-500/10 border border-amber-500/30 px-3 py-1 rounded-full mb-3">
+                    🎉 Новый рекорд!
+                </p>
+
+                <!-- Карточки результатов -->
+                <div class="grid grid-cols-2 gap-3 w-full max-w-xs my-4">
+                    <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                        <span class="block text-[11px] text-slate-400 uppercase">Ваш счёт</span>
+                        <span id="finalScore" class="text-2xl sm:text-3xl font-extrabold text-emerald-400">0</span>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                        <span class="block text-[11px] text-slate-400 uppercase">Рекорд</span>
+                        <span id="finalHighScore" class="text-2xl sm:text-3xl font-extrabold text-amber-400">0</span>
+                    </div>
+                </div>
+
+                <!-- Выбор сложности перед рестартом -->
+                <div class="w-full max-w-xs mb-5">
+                    <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-900 border border-slate-800">
+                        <button type="button" data-speed="slow" class="diff-btn py-1.5 px-2 rounded-lg text-xs text-slate-300 border border-transparent">
+                            Медленно
+                        </button>
+                        <button type="button" data-speed="normal" class="diff-btn active py-1.5 px-2 rounded-lg text-xs text-slate-300 border border-transparent">
+                            Нормально
+                        </button>
+                        <button type="button" data-speed="fast" class="diff-btn py-1.5 px-2 rounded-lg text-xs text-slate-300 border border-transparent">
+                            Быстро
+                        </button>
+                    </div>
+                </div>
+
+                <button id="restartBtn" class="btn-start-glow w-full max-w-xs py-3.5 px-6 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-extrabold text-base sm:text-lg tracking-wide transition transform active:scale-95">
+                    ИГРАТЬ СНОВА
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Сенсорная панель управления (D-Pad) для смартфонов и планшетов -->
+    <footer id="mobileControls" class="w-full max-w-xs sm:max-w-sm pb-1 pt-1 shrink-0 lg:hidden flex flex-col items-center justify-center select-none z-10">
+        <div class="grid grid-cols-3 gap-2 w-44 sm:w-52">
+            <div></div>
+            <button id="btnUp" aria-label="Вверх" class="dpad-btn h-12 sm:h-14 rounded-2xl flex items-center justify-center text-slate-200">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+            </button>
+            <div></div>
+
+            <button id="btnLeft" aria-label="Влево" class="dpad-btn h-12 sm:h-14 rounded-2xl flex items-center justify-center text-slate-200">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <div class="h-12 sm:h-14 rounded-2xl bg-slate-900/40 border border-slate-800/50 flex items-center justify-center">
+                <div class="w-2.5 h-2.5 rounded-full bg-emerald-500/40"></div>
+            </div>
+            <button id="btnRight" aria-label="Вправо" class="dpad-btn h-12 sm:h-14 rounded-2xl flex items-center justify-center text-slate-200">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+
+            <div></div>
+            <button id="btnDown" aria-label="Вниз" class="dpad-btn h-12 sm:h-14 rounded-2xl flex items-center justify-center text-slate-200">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div></div>
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * Модуль звуковых эффектов на базе Web Audio API
+         * Генерирует синтезированные неоновые звуки без внешних аудиофайлов
+         */
+        class SoundController {
+            constructor() {
+                this.enabled = true;
+                this.ctx = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        this.ctx = new AudioContext();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                return this.enabled;
+            }
+
+            // Мягкий звук поворота
+            playTurn() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(260, now);
+                osc.frequency.exponentialRampToValueAtTime(340, now + 0.045);
+
+                gain.gain.setValueAtTime(0.04, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.05);
+            }
+
+            // Звук телепортации сквозь границу арены
+            playPortal() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(380, now);
+                osc.frequency.exponentialRampToValueAtTime(760, now + 0.08);
+                osc.frequency.exponentialRampToValueAtTime(420, now + 0.16);
+
+                gain.gain.setValueAtTime(0.055, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.17);
+            }
+
+            // Приятный звонкий аккорд при поедании еды
+            playEat() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const freqs = [523.25, 659.25, 783.99]; // C5, E5, G5
+
+                freqs.forEach((f, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + idx * 0.03);
+
+                    gain.gain.setValueAtTime(0.08, now + idx * 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.03 + 0.16);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now + idx * 0.03);
+                    osc.stop(now + idx * 0.03 + 0.17);
+                });
+            }
+
+            // Низкий нисходящий звук при проигрыше
+            playGameOver() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(55, now + 0.45);
+
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.46);
+            }
+        }
+
+        /**
+         * Основная логика игры «Неоновая 3D Змейка» на базе Three.js
+         */
+        window.addEventListener('load', () => {
+            // DOM элементы
+            const canvas = document.getElementById('gameCanvas');
+            const gameContainer = document.getElementById('gameContainer');
+            const boardWrapper = document.getElementById('boardWrapper');
+
+            const scoreDisplay = document.getElementById('scoreDisplay');
+            const highScoreDisplay = document.getElementById('highScoreDisplay');
+            const speedBadge = document.getElementById('speedBadge');
+
+            const startOverlay = document.getElementById('startOverlay');
+            const pauseOverlay = document.getElementById('pauseOverlay');
+            const gameOverOverlay = document.getElementById('gameOverOverlay');
+
+            const startBtn = document.getElementById('startBtn');
+            const restartBtn = document.getElementById('restartBtn');
+            const resumeBtn = document.getElementById('resumeBtn');
+            const pauseBtn = document.getElementById('pauseBtn');
+            const pauseIcon = document.getElementById('pauseIcon');
+            const playIcon = document.getElementById('playIcon');
+
+            const soundToggleBtn = document.getElementById('soundToggleBtn');
+            const soundOnIcon = document.getElementById('soundOnIcon');
+            const soundOffIcon = document.getElementById('soundOffIcon');
+
+            const finalScore = document.getElementById('finalScore');
+            const finalHighScore = document.getElementById('finalHighScore');
+            const newRecordBadge = document.getElementById('newRecordBadge');
+
+            const diffButtons = document.querySelectorAll('.diff-btn');
+
+            // Параметры 3D арены и скоростей
+            const GRID_SIZE = 21; // 21x21 клеток (от -10 до +10 в мировых координатах)
+            const HALF_GRID = Math.floor(GRID_SIZE / 2);
+            const SPEEDS = {
+                slow:   { initial: 165, min: 85,  step: 2.0, label: 'Медленно' },
+                normal: { initial: 125, min: 60,  step: 2.5, label: 'Нормально' },
+                fast:   { initial: 88,  min: 45,  step: 3.0, label: 'Быстро' }
+            };
+
+            const sound = new SoundController();
+
+            // Состояние игры
+            let selectedDifficulty = 'normal';
+            let currentInterval = SPEEDS.normal.initial;
+            let snake = [];
+            let prevSnake = [];
+            let food = { x: 0, y: 0 };
+            let direction = { x: 0, y: -1 };
+            let directionQueue = [];
+            let score = 0;
+            let highScore = parseInt(localStorage.getItem('neonSnake3DHighScore') || '0', 10);
+
+            let gameState = 'START'; // 'START' | 'PLAYING' | 'PAUSED' | 'GAMEOVER'
+            let lastTickTime = 0;
+            let moveProgress = 1;
+
+            highScoreDisplay.textContent = highScore;
+
+            // ==========================================
+            // ИНИЦИАЛИЗАЦИЯ THREE.JS СЦЕНЫ И ОСВЕЩЕНИЯ
+            // ==========================================
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x070b14);
+            scene.fog = new THREE.FogExp2(0x070b14, 0.016);
+
+            const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+            // Базовый угол камеры (легкий изометрический наклон для идеального обзора сетки)
+            let cameraAngleYaw = 0;
+            let cameraAnglePitch = 0.92; // радианы от вертикали
+            const cameraDistance = 26.5;
+
+            function updateCameraPosition() {
+                const horizontalDist = Math.sin(cameraAnglePitch) * cameraDistance;
+                const y = Math.cos(cameraAnglePitch) * cameraDistance;
+                const x = Math.sin(cameraAngleYaw) * horizontalDist;
+                const z = Math.cos(cameraAngleYaw) * horizontalDist;
+                camera.position.set(x, y, z + 2.2);
+                camera.lookAt(0, 0, 0.6);
+            }
+            updateCameraPosition();
+
+            const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.25;
+
+            // Освещение сцены
+            const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.65);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
+            dirLight.position.set(10, 22, 14);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            dirLight.shadow.camera.near = 2;
+            dirLight.shadow.camera.far = 50;
+            const d = 14;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            dirLight.shadow.bias = -0.001;
+            scene.add(dirLight);
+
+            // Точечный неоновый свет, следующий за едой
+            const foodLight = new THREE.PointLight(0xf43f5e, 1.8, 9);
+            scene.add(foodLight);
+
+            // Точечный свет от головы змейки
+            const headLight = new THREE.PointLight(0x10b981, 1.3, 8);
+            scene.add(headLight);
+
+            // ==========================================
+            // ПОСТРОЕНИЕ 3D АРЕНЫ И ПОРТАЛЬНЫХ ГРАНИЦ
+            // ==========================================
+            const arenaGroup = new THREE.Group();
+            scene.add(arenaGroup);
+
+            // Основная платформа арены с легким отражающим эффектом
+            const boardGeo = new THREE.BoxGeometry(GRID_SIZE + 0.4, 0.6, GRID_SIZE + 0.4);
+            const boardMat = new THREE.MeshStandardMaterial({
+                color: 0x0b1120,
+                roughness: 0.25,
+                metalness: 0.65
+            });
+            const boardMesh = new THREE.Mesh(boardGeo, boardMat);
+            boardMesh.position.y = -0.32;
+            boardMesh.receiveShadow = true;
+            arenaGroup.add(boardMesh);
+
+            // Подложка-основание с неоновым свечением снизу
+            const baseGeo = new THREE.BoxGeometry(GRID_SIZE + 1.0, 0.3, GRID_SIZE + 1.0);
+            const baseMat = new THREE.MeshStandardMaterial({
+                color: 0x064e3b,
+                emissive: 0x10b981,
+                emissiveIntensity: 0.25,
+                roughness: 0.5
+            });
+            const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+            baseMesh.position.y = -0.75;
+            arenaGroup.add(baseMesh);
+
+            // Линии сетки на поверхности
+            const gridHelper = new THREE.GridHelper(GRID_SIZE, GRID_SIZE, 0x1e293b, 0x162032);
+            gridHelper.position.y = 0.005;
+            arenaGroup.add(gridHelper);
+
+            // Тонкие полупрозрачные энергетические порталы по периметру (символизируют проход сквозь стены)
+            const borderMaterial = new THREE.MeshBasicMaterial({
+                color: 0x38bdf8,
+                transparent: true,
+                opacity: 0.35
+            });
+            const borderThickness = 0.08;
+            const borderHeight = 0.22;
+            const halfSpan = GRID_SIZE / 2;
+
+            const northBorder = new THREE.Mesh(new THREE.BoxGeometry(GRID_SIZE + borderThickness, borderHeight, borderThickness), borderMaterial);
+            northBorder.position.set(0, borderHeight / 2, -halfSpan);
+            const southBorder = new THREE.Mesh(new THREE.BoxGeometry(GRID_SIZE + borderThickness, borderHeight, borderThickness), borderMaterial);
+            southBorder.position.set(0, borderHeight / 2, halfSpan);
+            const westBorder = new THREE.Mesh(new THREE.BoxGeometry(borderThickness, borderHeight, GRID_SIZE + borderThickness), borderMaterial);
+            westBorder.position.set(-halfSpan, borderHeight / 2, 0);
+            const eastBorder = new THREE.Mesh(new THREE.BoxGeometry(borderThickness, borderHeight, GRID_SIZE + borderThickness), borderMaterial);
+            eastBorder.position.set(halfSpan, borderHeight / 2, 0);
+
+            arenaGroup.add(northBorder, southBorder, westBorder, eastBorder);
+
+            // ==========================================
+            // 3D ОБЪЕКТЫ: ЕДА, ЗМЕЙКА И ЧАСТИЦЫ
+            // ==========================================
+            // Энергетическая сфера (еда)
+            const foodGroup = new THREE.Group();
+            const foodCoreGeo = new THREE.OctahedronGeometry(0.42, 2);
+            const foodCoreMat = new THREE.MeshStandardMaterial({
+                color: 0xf43f5e,
+                emissive: 0xe11d48,
+                emissiveIntensity: 0.9,
+                roughness: 0.15,
+                metalness: 0.2
+            });
+            const foodCore = new THREE.Mesh(foodCoreGeo, foodCoreMat);
+            foodCore.castShadow = true;
+            foodGroup.add(foodCore);
+
+            // Вращающееся кольцо вокруг сферы
+            const foodRingGeo = new THREE.TorusGeometry(0.56, 0.04, 12, 32);
+            const foodRingMat = new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.75 });
+            const foodRing = new THREE.Mesh(foodRingGeo, foodRingMat);
+            foodRing.rotation.x = Math.PI / 2;
+            foodGroup.add(foodRing);
+            scene.add(foodGroup);
+
+            // Пул мешей для сегментов змейки
+            const snakeMeshes = [];
+            const segGeometry = new THREE.BoxGeometry(0.86, 0.76, 0.86);
+            const headGeometry = new THREE.BoxGeometry(0.94, 0.86, 0.94);
+
+            // Группа глаз на голове змейки
+            const eyesGroup = new THREE.Group();
+            const eyeGeo = new THREE.SphereGeometry(0.11, 12, 12);
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const pupilGeo = new THREE.SphereGeometry(0.06, 10, 10);
+            const pupilMat = new THREE.MeshBasicMaterial({ color: 0x090d16 });
+
+            const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+            leftEye.position.set(-0.22, 0.22, -0.44);
+            const leftPupil = new THREE.Mesh(pupilGeo, pupilMat);
+            leftPupil.position.set(0, 0, -0.07);
+            leftEye.add(leftPupil);
+
+            const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+            rightEye.position.set(0.22, 0.22, -0.44);
+            const rightPupil = new THREE.Mesh(pupilGeo, pupilMat);
+            rightPupil.position.set(0, 0, -0.07);
+            rightEye.add(rightPupil);
+
+            eyesGroup.add(leftEye, rightEye);
+
+            function syncSnakeMeshes() {
+                while (snakeMeshes.length < snake.length) {
+                    const idx = snakeMeshes.length;
+                    const isHead = idx === 0;
+                    const mat = new THREE.MeshStandardMaterial({
+                        color: 0x10b981,
+                        emissive: 0x059669,
+                        emissiveIntensity: isHead ? 0.55 : 0.3,
+                        roughness: 0.25,
+                        metalness: 0.3
+                    });
+                    const mesh = new THREE.Mesh(isHead ? headGeometry : segGeometry, mat);
+                    mesh.castShadow = true;
+                    mesh.receiveShadow = true;
+                    if (isHead) {
+                        mesh.add(eyesGroup);
+                    }
+                    scene.add(mesh);
+                    snakeMeshes.push(mesh);
+                }
+
+                while (snakeMeshes.length > snake.length) {
+                    const removed = snakeMeshes.pop();
+                    scene.remove(removed);
+                }
+
+                // Обновляем градиент цвета от головы к хвосту
+                for (let i = 0; i < snakeMeshes.length; i++) {
+                    const ratio = snakeMeshes.length > 1 ? i / (snakeMeshes.length - 1) : 0;
+                    const hue = (158 + ratio * 55) / 360;
+                    const lightness = 0.52 - ratio * 0.16;
+                    snakeMeshes[i].material.color.setHSL(hue, 0.9, lightness);
+                    snakeMeshes[i].material.emissive.setHSL(hue, 0.9, lightness * 0.55);
+
+                    const scale = i === 0 ? 1.0 : Math.max(0.76, 0.96 - ratio * 0.18);
+                    snakeMeshes[i].scale.set(scale, scale, scale);
+                }
+            }
+
+            // 3D частицы (взрывы при поедании еды и портальные вспышки)
+            const particles = [];
+            const particleGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+
+            function spawn3DParticles(gridX, gridY, colorHexList, count = 20, speedScale = 1) {
+                const worldX = gridX - HALF_GRID;
+                const worldZ = gridY - HALF_GRID;
+
+                for (let i = 0; i < count; i++) {
+                    const colorHex = colorHexList[Math.floor(Math.random() * colorHexList.length)];
+                    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 1 });
+                    const mesh = new THREE.Mesh(particleGeo, mat);
+                    mesh.position.set(worldX, 0.45, worldZ);
+
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.random() * Math.PI * 0.6;
+                    const speed = (0.06 + Math.random() * 0.12) * speedScale;
+
+                    scene.add(mesh);
+                    particles.push({
+                        mesh,
+                        vx: Math.sin(phi) * Math.cos(theta) * speed,
+                        vy: Math.cos(phi) * speed + 0.04,
+                        vz: Math.sin(phi) * Math.sin(theta) * speed,
+                        life: 1.0,
+                        decay: 0.025 + Math.random() * 0.02
+                    });
+                }
+            }
+
+            /**
+             * Адаптивное изменение размера 3D Canvas под доступную область экрана
+             */
+            function resizeCanvas() {
+                const rect = gameContainer.getBoundingClientRect();
+                const availableWidth = rect.width - 6;
+                const availableHeight = rect.height - 6;
+
+                // На десктопе позволяем прямоугольный широкий вид, на мобильных — квадратный/адаптивный
+                const width = Math.max(240, Math.min(availableWidth, 720));
+                const height = Math.max(240, Math.min(availableHeight, 600));
+
+                boardWrapper.style.width = `${width}px`;
+                boardWrapper.style.height = `${height}px`;
+
+                camera.aspect = width / height;
+                camera.updateProjectionMatrix();
+
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                renderer.setSize(width, height);
+            }
+
+            window.addEventListener('resize', resizeCanvas);
+
+            /**
+             * Синхронизация кнопок выбора сложности на всех экранах
+             */
+            function setDifficulty(level) {
+                selectedDifficulty = level;
+                speedBadge.textContent = SPEEDS[level].label;
+                diffButtons.forEach(btn => {
+                    if (btn.dataset.speed === level) {
+                        btn.classList.add('active');
+                    } else {
+                        btn.classList.remove('active');
+                    }
+                });
+            }
+
+            diffButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    setDifficulty(btn.dataset.speed);
+                    sound.playTurn();
+                });
+            });
+
+            /**
+             * Инициализация новой игровой сессии
+             */
+            function startGame() {
+                sound.init();
+                const center = HALF_GRID;
+                snake = [
+                    { x: center, y: center },
+                    { x: center, y: center + 1 },
+                    { x: center, y: center + 2 }
+                ];
+                prevSnake = snake.map(s => ({ ...s }));
+                direction = { x: 0, y: -1 };
+                directionQueue = [];
+                score = 0;
+                currentInterval = SPEEDS[selectedDifficulty].initial;
+                moveProgress = 1;
+
+                scoreDisplay.textContent = '0';
+                syncSnakeMeshes();
+                spawnFood();
+
+                gameState = 'PLAYING';
+                lastTickTime = performance.now();
+
+                startOverlay.classList.add('hidden');
+                pauseOverlay.classList.add('hidden');
+                gameOverOverlay.classList.add('hidden');
+
+                pauseBtn.disabled = false;
+                pauseIcon.classList.remove('hidden');
+                playIcon.classList.add('hidden');
+
+                sound.playTurn();
+            }
+
+            /**
+             * Генерация еды в свободной от змейки клетке
+             */
+            function spawnFood() {
+                const freeCells = [];
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    for (let y = 0; y < GRID_SIZE; y++) {
+                        const occupied = snake.some(seg => seg.x === x && seg.y === y);
+                        if (!occupied) {
+                            freeCells.push({ x, y });
+                        }
+                    }
+                }
+                if (freeCells.length > 0) {
+                    const randomCell = freeCells[Math.floor(Math.random() * freeCells.length)];
+                    food.x = randomCell.x;
+                    food.y = randomCell.y;
+
+                    const wx = food.x - HALF_GRID;
+                    const wz = food.y - HALF_GRID;
+                    foodGroup.position.set(wx, 0.48, wz);
+                    foodLight.position.set(wx, 1.3, wz);
+                }
+            }
+
+            /**
+             * Добавление нового направления в очередь с защитой от разворота на 180 градусов
+             */
+            function queueDirection(newDx, newDy) {
+                if (gameState !== 'PLAYING') return;
+
+                const lastDir = directionQueue.length > 0
+                    ? directionQueue[directionQueue.length - 1]
+                    : direction;
+
+                if ((newDx === lastDir.x && newDy === lastDir.y) ||
+                    (newDx === -lastDir.x && newDy === -lastDir.y)) {
+                    return;
+                }
+
+                if (directionQueue.length < 2) {
+                    directionQueue.push({ x: newDx, y: newDy });
+                    sound.playTurn();
+                }
+            }
+
+            /**
+             * Логический шаг (тик) движения змейки с тороидальным переходом (сквозные стены)
+             */
+            function updateLogic() {
+                prevSnake = snake.map(seg => ({ ...seg }));
+
+                if (directionQueue.length > 0) {
+                    direction = directionQueue.shift();
+                }
+
+                const head = snake[0];
+                let rawNextX = head.x + direction.x;
+                let rawNextY = head.y + direction.y;
+                let wrapped = false;
+
+                // Бесшовный перенос через противоположные края 3D арены (никакого столкновения со стенами!)
+                if (rawNextX < 0) {
+                    rawNextX = GRID_SIZE - 1;
+                    wrapped = true;
+                } else if (rawNextX >= GRID_SIZE) {
+                    rawNextX = 0;
+                    wrapped = true;
+                }
+
+                if (rawNextY < 0) {
+                    rawNextY = GRID_SIZE - 1;
+                    wrapped = true;
+                } else if (rawNextY >= GRID_SIZE) {
+                    rawNextY = 0;
+                    wrapped = true;
+                }
+
+                const nextHead = { x: rawNextX, y: rawNextY };
+
+                // Проверка столкновения ТОЛЬКО с собственным телом
+                const willEat = (nextHead.x === food.x && nextHead.y === food.y);
+                const bodyToCheck = willEat ? snake : snake.slice(0, -1);
+                if (bodyToCheck.some(seg => seg.x === nextHead.x && seg.y === nextHead.y)) {
+                    triggerGameOver();
+                    return;
+                }
+
+                // Визуальный и звуковой эффект портала при переходе через границу
+                if (wrapped) {
+                    sound.playPortal();
+                    spawn3DParticles(head.x, head.y, [0x38bdf8, 0x818cf8], 10, 0.75);
+                    spawn3DParticles(nextHead.x, nextHead.y, [0x38bdf8, 0x34d399], 10, 0.75);
+                }
+
+                snake.unshift(nextHead);
+
+                if (willEat) {
+                    score += 10;
+                    scoreDisplay.textContent = score;
+                    sound.playEat();
+                    spawn3DParticles(food.x, food.y, [0xf43f5e, 0xfb7185, 0xfbbf24, 0x34d399], 24, 1.15);
+
+                    const cfg = SPEEDS[selectedDifficulty];
+                    currentInterval = Math.max(cfg.min, currentInterval - cfg.step);
+
+                    // Добавляем сегмент в prevSnake для плавной интерполяции
+                    prevSnake.push({ ...prevSnake[prevSnake.length - 1] });
+                    syncSnakeMeshes();
+                    spawnFood();
+                } else {
+                    snake.pop();
+                }
+            }
+
+            /**
+             * Обработка окончания игры (при укусе самого себя)
+             */
+            function triggerGameOver() {
+                gameState = 'GAMEOVER';
+                sound.playGameOver();
+                pauseBtn.disabled = true;
+
+                if (snake.length > 0) {
+                    spawn3DParticles(snake[0].x, snake[0].y, [0xf43f5e, 0xf97316, 0xfacc15], 30, 1.3);
+                }
+
+                let isNewRecord = false;
+                if (score > highScore) {
+                    highScore = score;
+                    localStorage.setItem('neonSnake3DHighScore', highScore.toString());
+                    highScoreDisplay.textContent = highScore;
+                    isNewRecord = true;
+                }
+
+                finalScore.textContent = score;
+                finalHighScore.textContent = highScore;
+
+                if (isNewRecord && score > 0) {
+                    newRecordBadge.classList.remove('hidden');
+                } else {
+                    newRecordBadge.classList.add('hidden');
+                }
+
+                gameOverOverlay.classList.remove('hidden');
+            }
+
+            /**
+             * Пауза и возобновление игры
+             */
+            function togglePause() {
+                if (gameState === 'PLAYING') {
+                    gameState = 'PAUSED';
+                    pauseOverlay.classList.remove('hidden');
+                    pauseIcon.classList.add('hidden');
+                    playIcon.classList.remove('hidden');
+                } else if (gameState === 'PAUSED') {
+                    gameState = 'PLAYING';
+                    lastTickTime = performance.now();
+                    pauseOverlay.classList.add('hidden');
+                    pauseIcon.classList.remove('hidden');
+                    playIcon.classList.add('hidden');
+                }
+            }
+
+            /**
+             * Обновление позиций 3D-объектов и рендер сцены
+             */
+            function updateVisuals(timestamp, alpha) {
+                // Вращение и парение энергетической сферы
+                const t = timestamp * 0.003;
+                foodCore.rotation.y = t * 1.4;
+                foodCore.rotation.x = Math.sin(t) * 0.4;
+                foodCore.position.y = Math.sin(t * 2) * 0.1;
+                foodRing.rotation.z = -t * 1.8;
+                foodRing.scale.setScalar(1 + Math.sin(t * 2.5) * 0.08);
+
+                // Плавная интерполяция каждого сегмента змейки
+                for (let i = 0; i < snake.length; i++) {
+                    const curr = snake[i];
+                    const prev = prevSnake[i] || curr;
+                    const mesh = snakeMeshes[i];
+                    if (!mesh) continue;
+
+                    // Если сегмент телепортировался через границу (расстояние > 1 клетки), не растягиваем его через всю карту
+                    const jumped = Math.abs(curr.x - prev.x) > 1 || Math.abs(curr.y - prev.y) > 1;
+                    const interpX = jumped ? curr.x : prev.x + (curr.x - prev.x) * alpha;
+                    const interpY = jumped ? curr.y : prev.y + (curr.y - prev.y) * alpha;
+
+                    const wx = interpX - HALF_GRID;
+                    const wz = interpY - HALF_GRID;
+                    mesh.position.set(wx, 0.4, wz);
+
+                    if (i === 0) {
+                        headLight.position.set(wx, 1.4, wz);
+                        // Поворот головы (и глаз) по вектору движения
+                        const targetAngle = Math.atan2(-direction.x, -direction.y);
+                        mesh.rotation.y = targetAngle;
+                    }
+                }
+
+                // Обновление 3D частиц
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.mesh.position.x += p.vx;
+                    p.mesh.position.y += p.vy;
+                    p.mesh.position.z += p.vz;
+                    p.vy -= 0.005; // Легкая гравитация
+                    p.mesh.rotation.x += 0.1;
+                    p.mesh.rotation.y += 0.1;
+                    p.life -= p.decay;
+
+                    if (p.life <= 0 || p.mesh.position.y < 0) {
+                        scene.remove(p.mesh);
+                        p.mesh.material.dispose();
+                        particles.splice(i, 1);
+                    } else {
+                        p.mesh.material.opacity = p.life;
+                        p.mesh.scale.setScalar(p.life);
+                    }
+                }
+
+                // Легкое дыхание неоновых границ арены
+                borderMaterial.opacity = 0.28 + Math.sin(t * 1.5) * 0.1;
+
+                renderer.render(scene, camera);
+            }
+
+            /**
+             * Главный цикл анимации
+             */
+            function gameLoop(timestamp) {
+                if (gameState === 'PLAYING') {
+                    const elapsed = timestamp - lastTickTime;
+                    if (elapsed >= currentInterval) {
+                        updateLogic();
+                        lastTickTime = timestamp;
+                        moveProgress = 0;
+                    } else {
+                        moveProgress = Math.min(1, elapsed / currentInterval);
+                    }
+                } else {
+                    moveProgress = 1;
+                }
+
+                updateVisuals(timestamp, moveProgress);
+                requestAnimationFrame(gameLoop);
+            }
+
+            // ==========================================
+            // УПРАВЛЕНИЕ КАМЕРОЙ МЫШЬЮ (На десктопе)
+            // ==========================================
+            let isDraggingCamera = false;
+            let prevMouseX = 0;
+            let prevMouseY = 0;
+
+            canvas.addEventListener('mousedown', (e) => {
+                isDraggingCamera = true;
+                prevMouseX = e.clientX;
+                prevMouseY = e.clientY;
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDraggingCamera = false;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDraggingCamera) return;
+                const dx = e.clientX - prevMouseX;
+                const dy = e.clientY - prevMouseY;
+                prevMouseX = e.clientX;
+                prevMouseY = e.clientY;
+
+                cameraAngleYaw -= dx * 0.007;
+                // Ограничиваем наклон камеры, чтобы поле всегда оставалось читаемым
+                cameraAngleYaw = Math.max(-0.65, Math.min(0.65, cameraAngleYaw));
+                cameraAnglePitch = Math.max(0.45, Math.min(1.18, cameraAnglePitch - dy * 0.006));
+                updateCameraPosition();
+            });
+
+            // ==========================================
+            // ОБРАБОТЧИКИ ИГРОВОГО УПРАВЛЕНИЯ
+            // ==========================================
+            window.addEventListener('keydown', (e) => {
+                if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+                    e.preventDefault();
+                }
+
+                if (e.code === 'Space' || e.code === 'KeyP') {
+                    if (gameState === 'PLAYING' || gameState === 'PAUSED') {
+                        togglePause();
+                    } else if (gameState === 'START' || gameState === 'GAMEOVER') {
+                        startGame();
+                    }
+                    return;
+                }
+
+                switch (e.code) {
+                    case 'ArrowUp':
+                    case 'KeyW':
+                        queueDirection(0, -1);
+                        break;
+                    case 'ArrowDown':
+                    case 'KeyS':
+                        queueDirection(0, 1);
+                        break;
+                    case 'ArrowLeft':
+                    case 'KeyA':
+                        queueDirection(-1, 0);
+                        break;
+                    case 'ArrowRight':
+                    case 'KeyD':
+                        queueDirection(1, 0);
+                        break;
+                }
+            });
+
+            function bindDpadButton(btnId, dx, dy) {
+                const btn = document.getElementById(btnId);
+                if (!btn) return;
+
+                const trigger = (e) => {
+                    e.preventDefault();
+                    btn.classList.add('pressed');
+                    queueDirection(dx, dy);
+                };
+                const release = () => btn.classList.remove('pressed');
+
+                btn.addEventListener('touchstart', trigger, { passive: false });
+                btn.addEventListener('mousedown', trigger);
+                btn.addEventListener('touchend', release);
+                btn.addEventListener('mouseup', release);
+                btn.addEventListener('mouseleave', release);
+            }
+
+            bindDpadButton('btnUp', 0, -1);
+            bindDpadButton('btnDown', 0, 1);
+            bindDpadButton('btnLeft', -1, 0);
+            bindDpadButton('btnRight', 1, 0);
+
+            // Свайпы на сенсорных экранах
+            let touchStartX = 0;
+            let touchStartY = 0;
+
+            gameContainer.addEventListener('touchstart', (e) => {
+                if (e.touches.length > 0) {
+                    touchStartX = e.touches[0].clientX;
+                    touchStartY = e.touches[0].clientY;
+                }
+            }, { passive: true });
+
+            gameContainer.addEventListener('touchmove', (e) => {
+                if (gameState !== 'PLAYING' || e.touches.length === 0) return;
+
+                const touchEndX = e.touches[0].clientX;
+                const touchEndY = e.touches[0].clientY;
+                const dx = touchEndX - touchStartX;
+                const dy = touchEndY - touchStartY;
+                const threshold = 24;
+
+                if (Math.abs(dx) > threshold || Math.abs(dy) > threshold) {
+                    if (Math.abs(dx) > Math.abs(dy)) {
+                        queueDirection(dx > 0 ? 1 : -1, 0);
+                    } else {
+                        queueDirection(0, dy > 0 ? 1 : -1);
+                    }
+                    touchStartX = touchEndX;
+                    touchStartY = touchEndY;
+                }
+            }, { passive: true });
+
+            startBtn.addEventListener('click', startGame);
+            restartBtn.addEventListener('click', startGame);
+            resumeBtn.addEventListener('click', togglePause);
+            pauseBtn.addEventListener('click', togglePause);
+
+            soundToggleBtn.addEventListener('click', () => {
+                const isEnabled = sound.toggle();
+                if (isEnabled) {
+                    soundOnIcon.classList.remove('hidden');
+                    soundOffIcon.classList.add('hidden');
+                    sound.playTurn();
+                } else {
+                    soundOnIcon.classList.add('hidden');
+                    soundOffIcon.classList.remove('hidden');
+                }
+            });
+
+            // Демонстрационная инициализация сцены на фоне стартового экрана
+            const demoCenter = HALF_GRID;
+            snake = [
+                { x: demoCenter, y: demoCenter - 1 },
+                { x: demoCenter, y: demoCenter },
+                { x: demoCenter, y: demoCenter + 1 },
+                { x: demoCenter + 1, y: demoCenter + 1 }
+            ];
+            prevSnake = snake.map(s => ({ ...s }));
+            syncSnakeMeshes();
+            spawnFood();
+
+            resizeCanvas();
+            requestAnimationFrame(gameLoop);
+        });
+    </script>
+</body>
+</html>
